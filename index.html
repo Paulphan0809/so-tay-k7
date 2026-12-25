@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Mở khoá</title>
+<style id="gs">body{font:16px/1.5 system-ui,sans-serif;margin:0;background:#f5f3ee;color:#222}#g{max-width:340px;margin:18vh auto;padding:0 20px}#g input[type=password],#g input[type=text],#g button{box-sizing:border-box;width:100%;font:inherit;padding:11px 12px;margin:6px 0;border:1px solid #bbb;border-radius:6px}#g button{background:#222;color:#fff;border-color:#222}#g p{min-height:1.5em;color:#a33}#g label{display:block;font-size:14px;margin:4px 0}</style>
+</head><body>
+<form id="g"><h1>Mở khoá</h1><input id="p" type="password" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Mật khẩu" aria-label="Mật khẩu"><button>Mở</button><p id="s" role="status"></p></form>
+<script>
+(()=>{const SALT='5e3015fe976b62dea3ca3b5a93e8daa5',ITER=1000000,$=i=>document.getElementById(i),say=t=>{const e=$('s');if(e)e.textContent=t};
+let K,MAN;const hex=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16));
+try{indexedDB.deleteDatabase('k')}catch(_){}
+const cache=()=>self.caches?caches.open('d').catch(()=>null):Promise.resolve(null);
+async function get(url,keep){const c=keep&&await cache();if(c){const h=await c.match(url);if(h)return h.arrayBuffer()}
+ const r=await fetch(url,keep?{}:{cache:'no-cache'});if(!r.ok)throw new Error('net');if(c)c.put(url,r.clone()).catch(()=>{});return r.arrayBuffer()}
+async function dec(buf){const z=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},K,buf.slice(12));
+ return new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+const text=async name=>dec(await get('d/'+MAN[name],true));
+const run=t=>{const s=document.createElement('script');s.textContent=t;document.head.append(s);s.remove()};
+window.KBsrc=async src=>{if(!MAN[src])throw new Error(src);run(await text(src))};
+async function open_(){MAN=JSON.parse(await dec(await get('m',false)));
+ say('Đang mở…');
+ const [body,css,fonts,engine,app]=await Promise.all(['body.html','app.css','fonts.css','engine.js','app.js'].map(text));
+ cache().then(async c=>{if(!c)return;const live=new Set(Object.values(MAN));for(const q of await c.keys())if(!live.has(q.url.split('/').pop()))c.delete(q)});
+ $('gs').remove();document.body.innerHTML=body;document.title='Kho';
+ for(const t of [fonts,css]){const s=document.createElement('style');s.textContent=t;document.head.append(s)}
+ window.thieuTep=()=>{const s=document.querySelector('#load span');if(s)s.textContent='Mạng lỗi. Hãy tải lại trang.'};
+ const bar=document.querySelector('.bar');if(bar){const x=document.createElement('button');x.type='button';x.id='lock';x.textContent='Khoá';x.title='Khoá lại';x.style.cssText='font:inherit;font-size:14px;background:none;border:1px solid currentColor;border-radius:6px;padding:6px 8px;color:inherit;cursor:pointer';x.onclick=()=>{K=null;location.reload()};bar.append(x)}
+ run(engine);run(app)}
+$('g').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;say('Đang kiểm tra mật khẩu…');
+ try{const pw=$('p').value.trim(),m=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  K=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:hex(SALT),iterations:ITER},m,{name:'AES-GCM',length:256},false,['decrypt']);
+  await open_()}
+ catch(x){b.disabled=false;say(x.name==='OperationError'?'Sai mật khẩu.':'Không mở được, hãy kiểm tra mạng rồi thử lại.')}};
+if(!self.DecompressionStream||!(self.crypto&&crypto.subtle))say('Trình duyệt quá cũ. Hãy cập nhật.');
+})();
+</script></body></html>
